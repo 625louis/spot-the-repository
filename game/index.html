@@ -25,7 +25,13 @@
   #timefill.low{background:linear-gradient(90deg,#ef4444,#f97316)}
   .stage{position:relative}
   .boards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-  .boards.paused canvas{filter:blur(14px)}
+  .boards.paused .boardwrap{filter:blur(14px)}
+  .boardwrap{position:relative;container-type:inline-size}
+  .items{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:12px}
+  .items span{position:absolute;transform:translate(-50%,-50%);line-height:1;
+    font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+  .items span.bob{animation:bob 1.6s ease-in-out infinite alternate}
+  @keyframes bob{from{transform:translate(-50%,-56%)}to{transform:translate(-50%,-44%)}}
   @media(max-width:700px){.boards{gap:8px}.wrap{padding:14px 10px 28px}h1{font-size:24px}}
   .card{background:#fff;border-radius:18px;padding:10px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
   .card h2{color:#334155;font-size:14px;margin:2px 4px 8px}
@@ -70,8 +76,8 @@
   <div id="timebar"><div id="timefill"></div></div>
   <div class="stage">
     <div class="boards" id="boards">
-      <div class="card"><h2>原图</h2><canvas id="left" width="480" height="360"></canvas></div>
-      <div class="card"><h2>找不同</h2><canvas id="right" width="480" height="360"></canvas></div>
+      <div class="card"><h2>原图</h2><div class="boardwrap"><canvas id="left" width="480" height="360"></canvas><div class="items" id="leftItems"></div></div></div>
+      <div class="card"><h2>找不同</h2><div class="boardwrap"><canvas id="right" width="480" height="360"></canvas><div class="items" id="rightItems"></div></div></div>
     </div>
     <div id="overlay"><div class="panel" id="panel"></div></div>
   </div>
@@ -174,12 +180,7 @@ function draw(cv,isRight,t){
   c.fillStyle=g; c.fillRect(0,0,480,360);
   decor(c,lv,t);
   c.textAlign="center"; c.textBaseline="middle";
-  lv.items.forEach((it,i)=>{
-    let e=it[0];
-    if(isRight && i in lv.diffs){ e=lv.diffs[i]; if(e===null) return; }
-    const bob=(e==="🦋"||e==="🕊️"||e==="🐠"||e==="🐟") ? Math.sin(t/350+i)*4 : 0;
-    c.font=it[3]+"px serif"; c.fillText(e,it[1],it[2]+bob);
-  });
+  // scene items are DOM emoji (see renderItems) so they render on every device
   Object.keys(lv.diffs).forEach(k=>{
     const i=+k, it=lv.items[i];
     if(found.has(i)){
@@ -271,6 +272,25 @@ function statsHTML(){
   const acc=clicks?Math.round(hits/clicks*100):100;
   return `<div class="stats"><span>得分 <b>${score}</b></span><span>命中率 <b>${acc}%</b></span><span>最高纪录 <b>${best}</b></span></div>`;
 }
+
+function renderItems(){
+  const lv=LEVELS[level];
+  const bobSet=new Set(["🦋","🕊️","🐠","🐟","🫧"]);
+  [["leftItems",false],["rightItems",true]].forEach(([id,isRight])=>{
+    const box=$(id); box.innerHTML="";
+    lv.items.forEach((it,i)=>{
+      let e=it[0];
+      if(isRight && i in lv.diffs){ e=lv.diffs[i]; if(e===null) return; }
+      const s=document.createElement("span");
+      s.textContent=e;
+      s.style.left=(it[1]/480*100)+"%";
+      s.style.top=(it[2]/360*100)+"%";
+      s.style.fontSize=(it[3]/480*100)+"cqw";
+      if(bobSet.has(e)){ s.className="bob"; s.style.animationDelay=(i*0.17)+"s"; }
+      box.appendChild(s);
+    });
+  });
+}
 function startLevel(){
   found=new Set(); timeLeft=DIFFS[diff].time; over=false; paused=false;
   hintAt=null; hints=3; streak=0; scoreAtStart=score;
@@ -291,6 +311,7 @@ function startLevel(){
     }
     render();
   },1000);
+  renderItems();
   $("msg").textContent=`第 ${level+1} 关：${LEVELS[level].name}，找出 5 处不同。`;
   render();
 }
