@@ -28,6 +28,9 @@ which copies the playable game into `out/` and prints where to open it.
 - 3 hints per level, pause with screen blur, sound effects (mutable)
 - Level-complete and game-complete panels with score, accuracy and
   a persistent best score
+- 3-star rating per level (speed + no-hint bonus), a 15-star total and
+  an end-of-game grade title from Eye Rookie to Eagle-Eye Master
+- Keyboard shortcuts: H for hint, P to pause, R to restart
 - Keyboard-and-mouse friendly desktop layout; also works on mobile
 
 ## Layout

@@ -126,7 +126,8 @@ const DIFFS = [
 ];
 let diff=1, level=0, found=new Set(), score=0, scoreAtStart=0, timeLeft=90,
     timer=null, over=false, paused=false, hintAt=null, hints=3,
-    streak=0, clicks=0, hits=0, soundOn=true, audio=null;
+    streak=0, clicks=0, hits=0, soundOn=true, audio=null,
+    starsTotal=0, hintsUsed=0;
 let particles=[], floats=[], wrongMarks=[];
 const $=id=>document.getElementById(id);
 const L=$("left"), R=$("right");
@@ -293,7 +294,7 @@ function renderItems(){
 }
 function startLevel(){
   found=new Set(); timeLeft=DIFFS[diff].time; over=false; paused=false;
-  hintAt=null; hints=3; streak=0; scoreAtStart=score;
+  hintAt=null; hints=3; hintsUsed=0; streak=0; scoreAtStart=score;
   particles=[]; floats=[]; wrongMarks=[];
   $("boards").classList.remove("paused"); $("pause").textContent="⏸ 暂停";
   hidePanel(); clearInterval(timer);
@@ -316,15 +317,29 @@ function startLevel(){
   render();
 }
 function retryLevel(){ score=scoreAtStart; startLevel(); }
-function restartAll(){ level=0; score=0; clicks=0; hits=0; startLevel(); }
+function restartAll(){ level=0; score=0; clicks=0; hits=0; starsTotal=0; hintsUsed=0; startLevel(); }
+function starRating(){
+  const fast=timeLeft>=DIFFS[diff].time*0.35;
+  const clean=hintsUsed===0;
+  const n=1+(fast?1:0)+(clean?1:0);
+  return {n, html:"⭐".repeat(n)+"☆".repeat(3-n)};
+}
+function gradeTitle(){
+  if(starsTotal>=14) return "👑 鹰眼大师";
+  if(starsTotal>=11) return "🦅 火眼金睛";
+  if(starsTotal>=8)  return "🔍 观察达人";
+  return "🌱 眼力新星";
+}
 function levelDone(){
   over=true; clearInterval(timer);
   const bonus=Math.round(timeLeft*5*DIFFS[diff].mult);
   score+=bonus; sfx.win(); confetti();
+  const stars=starRating(); starsTotal+=stars.n;
   if(level<LEVELS.length-1){
     $("msg").textContent="🎉 本关完成！";
     showPanel(`<p class="big">🎉</p><h2>「${LEVELS[level].name}」过关！</h2>
-      <p>剩余时间奖励 <b>+${bonus}</b> 分。下一关是「${LEVELS[level+1].name}」。</p>
+      <p style="font-size:30px;margin:2px">${stars.html}</p>
+      <p>剩余时间奖励 <b>+${bonus}</b> 分，累计 ${starsTotal} 星。下一关是「${LEVELS[level+1].name}」。</p>
       ${statsHTML()}
       <button onclick="nextLevel()">下一关 →</button>`);
   }else{
@@ -332,6 +347,8 @@ function levelDone(){
     if(isRecord){ best=score; store.set(best); }
     $("msg").textContent=`🏆 全部通关！最终得分 ${score}。`;
     showPanel(`<p class="big">🏆</p><h2>全部通关！</h2>
+      <p style="font-size:30px;margin:2px">${stars.html}</p>
+      <p>总评级 <b>${gradeTitle()}</b>（${starsTotal}/15 星）</p>
       <p>${isRecord?"新纪录！你这眼力可以去当质检员了。":"干得漂亮，5 关全拿下。"}</p>
       ${statsHTML()}
       <button onclick="restartAll()">↺ 再玩一遍</button>`);
@@ -382,7 +399,7 @@ $("hint").onclick=()=>{
   if(hints<=0){ $("msg").textContent="💡 提示用完啦，靠自己啦。"; return; }
   const left=Object.keys(LEVELS[level].diffs).map(Number).filter(i=>!found.has(i));
   if(!left.length) return;
-  hints--; hintAt=left[Math.floor(Math.random()*left.length)];
+  hints--; hintsUsed++; hintAt=left[Math.floor(Math.random()*left.length)];
   score=Math.max(0,score-30); streak=0; tone(520,.12,"triangle");
   $("msg").textContent="💡 看橙色虚线圈，那附近有一处不同（-30 分）。";
   render();
@@ -406,6 +423,12 @@ document.querySelectorAll("#diffs .diff").forEach(b=>{
     document.querySelectorAll("#diffs .diff").forEach(x=>x.classList.toggle("on",x===b));
     restartAll();
   };
+});
+document.addEventListener("keydown",e=>{
+  const k=e.key.toLowerCase();
+  if(k==="h") $("hint").click();
+  else if(k==="p") $("pause").click();
+  else if(k==="r") restartAll();
 });
 requestAnimationFrame(frame);
 startLevel();
