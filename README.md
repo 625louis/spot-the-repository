@@ -1,5 +1,9 @@
 # Spot the Difference
 
+[![make.fun](https://make.fun/badge/best-spot-the-difference-game-20261216-0400.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400)
+[![rank](https://make.fun/badge/best-spot-the-difference-game-20261216-0400/625louis/spot-the-repository/rank.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400)
+[![reward](https://make.fun/badge/best-spot-the-difference-game-20261216-0400/625louis/spot-the-repository/reward.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400)
+
 A complete, original spot-the-difference game that plays offline in a desktop
 browser from its own files. No network requests, no build step.
 
