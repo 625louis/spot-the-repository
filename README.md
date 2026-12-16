@@ -1,0 +1,37 @@
+# Spot the Difference
+
+A complete, original spot-the-difference game that plays offline in a desktop
+browser from its own files. No network requests, no build step.
+
+## Play
+
+Open `game/index.html` in a desktop browser (Chrome recommended), or run:
+
+```sh
+node main.ts
+```
+
+which copies the playable game into `out/` and prints where to open it.
+
+## Features
+
+- 5 hand-made levels: Park Picnic, Seaside Cottage, Snowy Town,
+  Underwater World, and Space Party — 5 differences each
+- Side-by-side scenes with animated decoration (drifting clouds, snowfall,
+  rising bubbles, twinkling stars)
+- 3 difficulty modes (120s / 90s / 60s) with score multipliers
+- Combo streaks, +2s time bonus per find, wrong-click time penalty
+- 3 hints per level, pause with screen blur, sound effects (mutable)
+- Level-complete and game-complete panels with score, accuracy and
+  a persistent best score
+- Keyboard-and-mouse friendly desktop layout; also works on mobile
+
+## Layout
+
+- `game/index.html` — the whole game (HTML/CSS/JS in one file)
+- `main.ts` — Node 22 entry point that writes the game to `out/`
+- `screenshots/` — screenshots of the game running
+
+## License
+
+MIT — see `LICENSE`.

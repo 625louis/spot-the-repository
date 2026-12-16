@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>找不同 · Spot the Difference</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:linear-gradient(160deg,#0b1026,#172554 55%,#134e4a);color:#f8fafc;min-height:100vh}
+  .wrap{max-width:1060px;margin:0 auto;padding:20px 16px 36px}
+  h1{font-size:30px;margin:6px 0 4px;letter-spacing:.02em}
+  .sub{color:#cbd5e1;margin:0 0 14px;line-height:1.55}
+  .bar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:12px 0}
+  .pill{background:rgba(30,41,59,.85);border:1px solid #475569;border-radius:999px;padding:7px 13px;font-size:14px;white-space:nowrap}
+  .pill.hot{border-color:#f59e0b;color:#fcd34d;font-weight:700}
+  button{background:#f59e0b;color:#111827;border:0;border-radius:999px;padding:9px 16px;font-weight:700;cursor:pointer;font-size:14px}
+  button:hover{filter:brightness(1.08)} button:active{transform:scale(.97)}
+  button.secondary{background:#e2e8f0}
+  button.ghost{background:transparent;color:#e2e8f0;border:1px solid #64748b}
+  button.diff{background:transparent;color:#cbd5e1;border:1px solid #475569;padding:7px 13px}
+  button.diff.on{background:#f59e0b;color:#111827;border-color:#f59e0b}
+  #timebar{height:10px;background:#1e293b;border-radius:999px;overflow:hidden;margin:4px 0 12px}
+  #timefill{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#22c55e,#a3e635);transition:width .3s linear}
+  #timefill.low{background:linear-gradient(90deg,#ef4444,#f97316)}
+  .stage{position:relative}
+  .boards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .boards.paused canvas{filter:blur(14px)}
+  @media(max-width:700px){.boards{gap:8px}.wrap{padding:14px 10px 28px}h1{font-size:24px}}
+  .card{background:#fff;border-radius:18px;padding:10px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+  .card h2{color:#334155;font-size:14px;margin:2px 4px 8px}
+  canvas{width:100%;height:auto;display:block;border-radius:12px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  canvas.shake{animation:shake .35s}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  #msg{min-height:26px;font-size:16px;margin:14px 2px}
+  .found{color:#4ade80;font-weight:700}
+  .dots{letter-spacing:4px;font-size:15px}
+  #overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(2,6,23,.55);border-radius:18px;z-index:5;padding:16px}
+  #overlay.show{display:flex}
+  .panel{background:#0f172a;border:1px solid #475569;border-radius:20px;padding:26px 30px;text-align:center;
+    max-width:420px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.5);animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes pop{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}
+  .panel .big{font-size:44px;margin:0}
+  .panel h2{margin:8px 0 6px;font-size:24px}
+  .panel p{color:#cbd5e1;margin:6px 0;line-height:1.6}
+  .panel .stats{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+  .panel .stats span{background:#1e293b;border-radius:12px;padding:8px 14px;font-size:14px}
+  .panel button{margin:4px}
+  #confetti{position:fixed;inset:0;pointer-events:none;z-index:9}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔎 找不同</h1>
+  <p class="sub">左右两幅图有 5 处不同，点任意一幅图里不同的地方。连对有连击加分，每找到一处还奖励 2 秒；点错会扣时间哦。一共 5 关，看看你能拿多少分。</p>
+  <div class="bar" id="diffs">
+    <button class="diff" data-d="0">🌿 休闲 · 120 秒</button>
+    <button class="diff on" data-d="1">⭐ 标准 · 90 秒</button>
+    <button class="diff" data-d="2">🔥 挑战 · 60 秒</button>
+  </div>
+  <div class="bar">
+    <span class="pill" id="level">第 1 / 5 关</span>
+    <span class="pill dots" id="dots">○○○○○</span>
+    <span class="pill" id="time">⏱ 90 秒</span>
+    <span class="pill" id="score">得分 0</span>
+    <span class="pill" id="combo" style="display:none">🔥 连击 ×0</span>
+    <span class="pill" id="best" style="display:none">🏅 最高 0</span>
+  </div>
+  <div id="timebar"><div id="timefill"></div></div>
+  <div class="stage">
+    <div class="boards" id="boards">
+      <div class="card"><h2>原图</h2><canvas id="left" width="480" height="360"></canvas></div>
+      <div class="card"><h2>找不同</h2><canvas id="right" width="480" height="360"></canvas></div>
+    </div>
+    <div id="overlay"><div class="panel" id="panel"></div></div>
+  </div>
+  <p id="msg">开始吧，第一关是公园野餐。</p>
+  <div class="bar">
+    <button id="hint" class="secondary">💡 提示（剩 3 次）</button>
+    <button id="pause" class="ghost">⏸ 暂停</button>
+    <button id="sound" class="ghost">🔊 音效开</button>
+    <button id="restart">↺ 从头再来</button>
+  </div>
+</div>
+<canvas id="confetti"></canvas>
+<script>
+// Each element: [emoji, x, y, size]. Right-side overrides by index: emoji or null (removed).
+const LEVELS = [
+  {name:"公园野餐", sky:"#bae6fd", ground:"#86efac", decor:"cloud",
+   items:[["☀️",55,55,52],["☁️",170,48,46],["☁️",390,58,42],["🌳",62,170,86],["🌳",420,165,80],
+          ["🧺",240,285,58],["🍎",205,300,34],["🍰",282,298,40],["🐶",135,292,54],["🦋",330,150,36],
+          ["🌻",105,330,40],["🌷",375,330,38],["🎈",310,95,46],["⚽",180,335,36]],
+   diffs:{0:"🌤️",5:"🍉",6:"🍐",9:null,12:"🪁"}},
+  {name:"海边小屋", sky:"#fde68a", ground:"#67e8f9", decor:"cloud",
+   items:[["🌅",70,62,56],["🕊️",210,55,38],["🕊️",330,80,34],["🏠",240,190,110],["🌴",70,200,88],
+          ["🌴",425,205,82],["⛵",120,315,56],["🦀",330,322,42],["🐚",405,300,36],["⭐",275,300,34],
+          ["🍦",175,300,42],["🪣",225,332,38],["🐠",70,330,38],["🏖️",385,150,58]],
+   diffs:{1:"🦅",4:"🌲",7:"🦐",10:"🍧",13:null}},
+  {name:"雪山小镇", sky:"#dbeafe", ground:"#f1f5f9", decor:"snow",
+   items:[["☀️",60,55,50],["☁️",215,48,44],["🏔️",395,120,96],["🌲",70,205,84],["🌲",420,215,78],
+          ["🏠",240,215,96],["⛄",140,300,60],["🛷",320,315,54],["🦌",405,305,54],["🔥",245,322,40],
+          ["🧣",185,278,36],["🎿",95,338,40],["🦉",330,120,40],["⭐",300,55,30]],
+   diffs:{0:"🌤️",4:"🌳",6:"🐧",9:"🪵",12:null}},
+  {name:"海底世界", sky:"#0e7490", ground:"#155e75", decor:"bubbles",
+   items:[["🐠",80,80,52],["🐟",215,60,44],["🐙",385,95,66],["🪸",70,300,64],["🦀",180,322,48],
+          ["🐢",300,180,66],["🦈",120,185,72],["🐚",415,320,44],["⭐",265,325,38],["🦑",420,215,56],
+          ["⚓",335,300,44],["💎",150,110,36],["🌿",240,300,52],["🫧",320,70,36]],
+   diffs:{0:"🐡",2:"🦀",5:"🐸",10:"🪙",13:null}},
+  {name:"太空派对", sky:"#1e1b4b", ground:"#312e81", decor:"stars",
+   items:[["🌙",60,58,52],["⭐",160,45,32],["⭐",300,60,28],["⭐",420,48,34],["🪐",395,140,70],
+          ["🚀",120,185,76],["👽",245,205,62],["🤖",350,255,58],["🌍",70,305,62],["☄️",210,120,48],
+          ["🎂",250,320,52],["🎈",150,300,44],["🛸",430,300,58],["🔭",320,330,44]],
+   diffs:{0:"🌕",5:"🛸",6:"👾",10:"🧁",12:null}}
+];
+const DIFFS = [
+  {time:120, penalty:3, mult:1},
+  {time:90,  penalty:5, mult:1.5},
+  {time:60,  penalty:8, mult:2}
+];
+let diff=1, level=0, found=new Set(), score=0, scoreAtStart=0, timeLeft=90,
+    timer=null, over=false, paused=false, hintAt=null, hints=3,
+    streak=0, clicks=0, hits=0, soundOn=true, audio=null;
+let particles=[], floats=[], wrongMarks=[];
+const $=id=>document.getElementById(id);
+const L=$("left"), R=$("right");
+const store={get(){try{return +localStorage.getItem("spotBest")||0}catch(e){return 0}},
+             set(v){try{localStorage.setItem("spotBest",v)}catch(e){}}};
+let best=store.get();
+
+// ---------- sound ----------
+function tone(f,d=0.12,type="sine",when=0){
+  if(!soundOn) return;
+  try{
+    audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+    const o=audio.createOscillator(), g=audio.createGain(), t=audio.currentTime+when;
+    o.type=type; o.frequency.value=f;
+    g.gain.setValueAtTime(.16,t); g.gain.exponentialRampToValueAtTime(.001,t+d);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t+d);
+  }catch(e){}
+}
+const sfx={
+  good(){tone(660,.1);tone(880,.14,"sine",.07)},
+  bad(){tone(180,.18,"sawtooth")},
+  win(){[523,659,784,1047].forEach((f,i)=>tone(f,.22,"triangle",i*.11))},
+  lose(){[392,330,262].forEach((f,i)=>tone(f,.25,"triangle",i*.14))}
+};
+
+// ---------- drawing ----------
+function seeded(i){ const x=Math.sin(i*127.1+level*311.7)*43758.5453; return x-Math.floor(x); }
+function decor(c,lv,t){
+  c.save();
+  for(let i=0;i<26;i++){
+    const bx=seeded(i)*480, by=seeded(i+50)*340, s=2+seeded(i+99)*3;
+    if(lv.decor==="stars"){ c.globalAlpha=.35+.55*Math.abs(Math.sin(t/700+i)); c.fillStyle="#fff";
+      c.beginPath(); c.arc(bx,by,s*.7,0,7); c.fill(); }
+    else if(lv.decor==="snow"){ c.globalAlpha=.8; c.fillStyle="#fff";
+      const y=(by+t/28*(0.5+seeded(i+7)))%370, x=bx+Math.sin(t/900+i)*10;
+      c.beginPath(); c.arc(x,y,s*.8,0,7); c.fill(); }
+    else if(lv.decor==="bubbles"){ c.globalAlpha=.45; c.strokeStyle="#bae6fd"; c.lineWidth=1.5;
+      const y=370-((by+t/22*(0.5+seeded(i+7)))%370), x=bx+Math.sin(t/800+i)*8;
+      c.beginPath(); c.arc(x,y,s*1.8,0,7); c.stroke(); }
+    else { c.globalAlpha=.35; c.fillStyle="#fff";
+      const x=(bx+t/90*(0.4+seeded(i+7)))%540-30;
+      c.beginPath(); c.ellipse(x,by*.45+14,s*7,s*2.6,0,0,7); c.fill(); }
+  }
+  c.restore();
+}
+function draw(cv,isRight,t){
+  const c=cv.getContext("2d"), lv=LEVELS[level];
+  c.clearRect(0,0,480,360);
+  const g=c.createLinearGradient(0,0,0,360);
+  g.addColorStop(0,lv.sky); g.addColorStop(.68,lv.sky); g.addColorStop(.7,lv.ground); g.addColorStop(1,lv.ground);
+  c.fillStyle=g; c.fillRect(0,0,480,360);
+  decor(c,lv,t);
+  c.textAlign="center"; c.textBaseline="middle";
+  lv.items.forEach((it,i)=>{
+    let e=it[0];
+    if(isRight && i in lv.diffs){ e=lv.diffs[i]; if(e===null) return; }
+    const bob=(e==="🦋"||e==="🕊️"||e==="🐠"||e==="🐟") ? Math.sin(t/350+i)*4 : 0;
+    c.font=it[3]+"px serif"; c.fillText(e,it[1],it[2]+bob);
+  });
+  Object.keys(lv.diffs).forEach(k=>{
+    const i=+k, it=lv.items[i];
+    if(found.has(i)){
+      c.strokeStyle="#22c55e"; c.lineWidth=5;
+      c.beginPath(); c.arc(it[1],it[2],Math.max(26,it[3]*0.62),0,7); c.stroke();
+      c.fillStyle="#22c55e"; c.beginPath();
+      c.arc(it[1]+Math.max(20,it[3]*0.5),it[2]-Math.max(20,it[3]*0.5),11,0,7); c.fill();
+      c.fillStyle="#fff"; c.font="bold 14px sans-serif";
+      c.fillText("✓",it[1]+Math.max(20,it[3]*0.5),it[2]-Math.max(20,it[3]*0.5)+1);
+    } else if(hintAt===i){
+      const r=Math.max(30,it[3]*0.75)+Math.sin(t/180)*5;
+      c.strokeStyle="#f59e0b"; c.lineWidth=4; c.setLineDash([7,6]);
+      c.beginPath(); c.arc(it[1],it[2],r,0,7); c.stroke(); c.setLineDash([]);
+    }
+  });
+  // particles / floating score / wrong marks, per side
+  const side=isRight?1:0;
+  particles.filter(p=>p.side===side).forEach(p=>{
+    c.globalAlpha=Math.max(0,p.life); c.fillStyle=p.color;
+    c.beginPath(); c.arc(p.x,p.y,p.r,0,7); c.fill(); c.globalAlpha=1;
+  });
+  floats.filter(f=>f.side===side).forEach(f=>{
+    c.globalAlpha=Math.max(0,f.life); c.fillStyle=f.color;
+    c.font="bold 21px sans-serif"; c.fillText(f.text,f.x,f.y); c.globalAlpha=1;
+  });
+  wrongMarks.filter(m=>m.side===side).forEach(m=>{
+    c.globalAlpha=Math.max(0,m.life); c.strokeStyle="#ef4444"; c.lineWidth=5; c.lineCap="round";
+    c.beginPath();
+    c.moveTo(m.x-13,m.y-13); c.lineTo(m.x+13,m.y+13);
+    c.moveTo(m.x+13,m.y-13); c.lineTo(m.x-13,m.y+13); c.stroke(); c.globalAlpha=1;
+  });
+}
+function frame(t){
+  particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.12;p.life-=.022;});
+  particles=particles.filter(p=>p.life>0);
+  floats.forEach(f=>{f.y-=.9;f.life-=.016;});
+  floats=floats.filter(f=>f.life>0);
+  wrongMarks.forEach(m=>m.life-=.03);
+  wrongMarks=wrongMarks.filter(m=>m.life>0);
+  draw(L,false,t); draw(R,true,t);
+  requestAnimationFrame(frame);
+}
+function burst(x,y,side){
+  const colors=["#22c55e","#f59e0b","#38bdf8","#f472b6","#a3e635"];
+  for(let i=0;i<26;i++){
+    const a=Math.random()*Math.PI*2, v=1.5+Math.random()*3.4;
+    particles.push({x,y,side,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1.6,
+      r:2.5+Math.random()*3.5,life:1,color:colors[i%colors.length]});
+  }
+}
+function confetti(){
+  const cv=$("confetti"), c=cv.getContext("2d");
+  cv.width=innerWidth; cv.height=innerHeight;
+  const colors=["#f59e0b","#22c55e","#38bdf8","#f472b6","#facc15"];
+  const ps=Array.from({length:140},(_,i)=>({x:Math.random()*cv.width,y:-20-Math.random()*cv.height*.4,
+    w:6+Math.random()*7,h:8+Math.random()*8,vy:2.4+Math.random()*3,vx:-1.4+Math.random()*2.8,
+    rot:Math.random()*7,vr:-.12+Math.random()*.24,color:colors[i%colors.length]}));
+  const t0=performance.now();
+  (function anim(t){
+    c.clearRect(0,0,cv.width,cv.height);
+    ps.forEach(p=>{p.x+=p.vx+Math.sin(t/300+p.rot)*1.2;p.y+=p.vy;p.rot+=p.vr;
+      c.save();c.translate(p.x,p.y);c.rotate(p.rot);c.fillStyle=p.color;
+      c.fillRect(-p.w/2,-p.h/2,p.w,p.h);c.restore();});
+    if(t-t0<3200) requestAnimationFrame(anim); else c.clearRect(0,0,cv.width,cv.height);
+  })(t0);
+}
+
+// ---------- HUD / flow ----------
+function render(){
+  $("level").textContent=`第 ${level+1} / ${LEVELS.length} 关 · ${LEVELS[level].name}`;
+  $("dots").textContent="●".repeat(found.size)+"○".repeat(5-found.size);
+  $("time").textContent=`⏱ ${Math.max(0,timeLeft)} 秒`;
+  $("time").classList.toggle("hot",timeLeft<=10&&!over);
+  $("score").textContent=`得分 ${score}`;
+  const cb=$("combo");
+  cb.style.display=streak>=2?"":"none";
+  cb.textContent=`🔥 连击 ×${streak}`;
+  const bb=$("best");
+  bb.style.display=best>0?"":"none";
+  bb.textContent=`🏅 最高 ${best}`;
+  $("hint").textContent=`💡 提示（剩 ${hints} 次）`;
+  const pct=Math.max(0,Math.min(100,timeLeft/DIFFS[diff].time*100));
+  $("timefill").style.width=pct+"%";
+  $("timefill").classList.toggle("low",timeLeft<=10);
+}
+function showPanel(html){ $("panel").innerHTML=html; $("overlay").classList.add("show"); }
+function hidePanel(){ $("overlay").classList.remove("show"); }
+function statsHTML(){
+  const acc=clicks?Math.round(hits/clicks*100):100;
+  return `<div class="stats"><span>得分 <b>${score}</b></span><span>命中率 <b>${acc}%</b></span><span>最高纪录 <b>${best}</b></span></div>`;
+}
+function startLevel(){
+  found=new Set(); timeLeft=DIFFS[diff].time; over=false; paused=false;
+  hintAt=null; hints=3; streak=0; scoreAtStart=score;
+  particles=[]; floats=[]; wrongMarks=[];
+  $("boards").classList.remove("paused"); $("pause").textContent="⏸ 暂停";
+  hidePanel(); clearInterval(timer);
+  timer=setInterval(()=>{
+    if(over||paused) return;
+    timeLeft--;
+    if(timeLeft<=10&&timeLeft>0) tone(990,.06,"sine");
+    if(timeLeft<=0){ timeLeft=0; over=true; clearInterval(timer); sfx.lose();
+      $("msg").textContent="⏰ 时间到！";
+      showPanel(`<p class="big">⏰</p><h2>时间到啦</h2>
+        <p>这一关还差 ${5-found.size} 处没找到。别灰心，眼睛热身好了，再来一次肯定更快。</p>
+        ${statsHTML()}
+        <button onclick="retryLevel()">↺ 重玩本关</button>
+        <button class="secondary" onclick="restartAll()">从头再来</button>`);
+    }
+    render();
+  },1000);
+  $("msg").textContent=`第 ${level+1} 关：${LEVELS[level].name}，找出 5 处不同。`;
+  render();
+}
+function retryLevel(){ score=scoreAtStart; startLevel(); }
+function restartAll(){ level=0; score=0; clicks=0; hits=0; startLevel(); }
+function levelDone(){
+  over=true; clearInterval(timer);
+  const bonus=Math.round(timeLeft*5*DIFFS[diff].mult);
+  score+=bonus; sfx.win(); confetti();
+  if(level<LEVELS.length-1){
+    $("msg").textContent="🎉 本关完成！";
+    showPanel(`<p class="big">🎉</p><h2>「${LEVELS[level].name}」过关！</h2>
+      <p>剩余时间奖励 <b>+${bonus}</b> 分。下一关是「${LEVELS[level+1].name}」。</p>
+      ${statsHTML()}
+      <button onclick="nextLevel()">下一关 →</button>`);
+  }else{
+    const isRecord=score>best;
+    if(isRecord){ best=score; store.set(best); }
+    $("msg").textContent=`🏆 全部通关！最终得分 ${score}。`;
+    showPanel(`<p class="big">🏆</p><h2>全部通关！</h2>
+      <p>${isRecord?"新纪录！你这眼力可以去当质检员了。":"干得漂亮，5 关全拿下。"}</p>
+      ${statsHTML()}
+      <button onclick="restartAll()">↺ 再玩一遍</button>`);
+  }
+  render();
+}
+function nextLevel(){ level++; startLevel(); }
+
+// ---------- input ----------
+function click(cv,ev){
+  if(over||paused) return;
+  const r=cv.getBoundingClientRect();
+  const x=(ev.clientX-r.left)*480/r.width, y=(ev.clientY-r.top)*360/r.height;
+  const side=cv===R?1:0, lv=LEVELS[level];
+  clicks++;
+  let hit=-1;
+  Object.keys(lv.diffs).forEach(k=>{ const i=+k,it=lv.items[i];
+    if(!found.has(i)&&Math.hypot(x-it[1],y-it[2])<Math.max(30,it[3]*0.7)) hit=i; });
+  if(hit>=0){
+    hits++; found.add(hit); hintAt=null; streak++;
+    const gain=Math.round((100+timeLeft+Math.max(0,streak-1)*25)*DIFFS[diff].mult);
+    score+=gain; timeLeft+=2;
+    const it=lv.items[hit];
+    burst(it[1],it[2],side); burst(it[1],it[2],1-side);
+    floats.push({x:it[1],y:it[2]-34,side,life:1,color:"#4ade80",text:"+"+gain});
+    floats.push({x:it[1],y:it[2]-34,side:1-side,life:1,color:"#4ade80",text:"+"+gain});
+    sfx.good();
+    $("msg").innerHTML=`<span class="found">✓ 找到了！</span> +${gain} 分，奖励 2 秒。`+
+      (streak>=2?` 🔥 连击 ×${streak}！`:"")+
+      (found.size<5?` 还剩 ${5-found.size} 处。`:"");
+    if(found.size===5){ over=true; clearInterval(timer); render(); setTimeout(levelDone,650); return; }
+  }else{
+    streak=0;
+    const pen=DIFFS[diff].penalty;
+    timeLeft=Math.max(0,timeLeft-pen); score=Math.max(0,score-20);
+    wrongMarks.push({x,y,side,life:1});
+    cv.classList.remove("shake"); void cv.offsetWidth; cv.classList.add("shake");
+    sfx.bad();
+    $("msg").textContent=`✗ 这里一样哦，扣 ${pen} 秒。`;
+    if(timeLeft<=0){ render(); return; }
+  }
+  render();
+}
+L.addEventListener("click",e=>click(L,e));
+R.addEventListener("click",e=>click(R,e));
+$("hint").onclick=()=>{
+  if(over||paused) return;
+  if(hints<=0){ $("msg").textContent="💡 提示用完啦，靠自己啦。"; return; }
+  const left=Object.keys(LEVELS[level].diffs).map(Number).filter(i=>!found.has(i));
+  if(!left.length) return;
+  hints--; hintAt=left[Math.floor(Math.random()*left.length)];
+  score=Math.max(0,score-30); streak=0; tone(520,.12,"triangle");
+  $("msg").textContent="💡 看橙色虚线圈，那附近有一处不同（-30 分）。";
+  render();
+};
+$("pause").onclick=()=>{
+  if(over) return;
+  paused=!paused;
+  $("boards").classList.toggle("paused",paused);
+  $("pause").textContent=paused?"▶ 继续":"⏸ 暂停";
+  $("msg").textContent=paused?"⏸ 已暂停，画面已打码，不许偷看。":"▶ 继续，眼睛睁大！";
+};
+$("sound").onclick=()=>{
+  soundOn=!soundOn;
+  $("sound").textContent=soundOn?"🔊 音效开":"🔇 音效关";
+  if(soundOn) tone(880,.1);
+};
+$("restart").onclick=restartAll;
+document.querySelectorAll("#diffs .diff").forEach(b=>{
+  b.onclick=()=>{
+    diff=+b.dataset.d;
+    document.querySelectorAll("#diffs .diff").forEach(x=>x.classList.toggle("on",x===b));
+    restartAll();
+  };
+});
+requestAnimationFrame(frame);
+startLevel();
+</script>
+</body>
+</html>
